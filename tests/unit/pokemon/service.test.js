@@ -304,7 +304,7 @@ describe("PokemonService", () => {
 			expect(pokeApi).toHaveBeenCalledExactlyOnceWith("pokemon/1")
 		})
 
-		it("should reject an invalid pokemon response with its validation path", async () => {
+		it("should reject an invalid pokemon response without exposing its validation path", async () => {
 			// Arrange
 			pokeApi.mockResolvedValueOnce({ id: "invalid" })
 
@@ -314,10 +314,9 @@ describe("PokemonService", () => {
 			// Assert
 			await expect(promise).rejects.toMatchObject({
 				name: "ValidationError",
-				message: expect.stringContaining("Path: id"),
-				cause: {
-					name: "ZodError",
-				},
+				message: "External service returned an invalid response",
+				statusCode: 502,
+				cause: { name: "ZodError" },
 			})
 
 			expect(pokeApi).toHaveBeenCalledExactlyOnceWith("pokemon/1")
@@ -333,10 +332,9 @@ describe("PokemonService", () => {
 			// Assert
 			await expect(promise).rejects.toMatchObject({
 				name: "ValidationError",
-				message: expect.stringContaining("Path: root"),
-				cause: {
-					name: "ZodError",
-				},
+				message: "External service returned an invalid response",
+				statusCode: 502,
+				cause: { name: "ZodError" },
 			})
 
 			expect(pokeApi).toHaveBeenCalledExactlyOnceWith("pokemon/1")

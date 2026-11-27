@@ -2,6 +2,7 @@ import { z } from "zod"
 import { isAllowedPokeApiUrl } from "../utils/pokeapi-url.js"
 
 const positiveInt = z.number().int().positive()
+const nonNegativeInt = z.number().int().nonnegative()
 const nonEmptyString = z.string().trim().min(1)
 const httpUrlSchema = z.httpUrl()
 
@@ -22,7 +23,7 @@ const abilitySchema = z.object({
 })
 
 const statSchema = z.object({
-	base_stat: positiveInt,
+	base_stat: nonNegativeInt,
 	stat: z.object({
 		name: nonEmptyString,
 	}),
@@ -37,14 +38,19 @@ export const pokemonCardSchema = z.object({
 	name: nonEmptyString,
 	types: z.array(nonEmptyString).min(1),
 	image: httpUrlSchema.nullable(),
+	height: nonNegativeInt,
+	weight: nonNegativeInt,
+	stats: z.record(z.string(), nonNegativeInt).refine((stats) => Object.keys(stats).length > 0, {
+		message: "Stats must contain at least one entry",
+	}),
 })
 
 export const pokemonDetailsSchema = pokemonCardSchema.extend({
 	description: nonEmptyString,
-	height: positiveInt,
-	weight: positiveInt,
+	height: nonNegativeInt,
+	weight: nonNegativeInt,
 	abilities: z.array(nonEmptyString).min(1),
-	stats: z.record(z.string(), positiveInt).refine((stats) => Object.keys(stats).length > 0, {
+	stats: z.record(z.string(), nonNegativeInt).refine((stats) => Object.keys(stats).length > 0, {
 		message: "Stats must contain at least one entry",
 	}),
 })
@@ -76,8 +82,8 @@ export const pokemonResponseSchema = z.object({
 	}),
 	types: z.array(typeSchema).min(1),
 	sprites: spriteSchema,
-	height: positiveInt,
-	weight: positiveInt,
+	height: nonNegativeInt,
+	weight: nonNegativeInt,
 	abilities: z.array(abilitySchema).min(1),
 	stats: z.array(statSchema).min(1),
 })
@@ -98,4 +104,28 @@ export const pokeApiPokemonCardResponseSchema = z.object({
 	name: nonEmptyString,
 	types: z.array(typeSchema).min(1),
 	sprites: spriteSchema,
+	height: nonNegativeInt,
+	weight: nonNegativeInt,
+	stats: z.array(statSchema).min(1),
+})
+
+export const pokemonTypeListSchema = z.object({
+	count: positiveInt,
+	results: z.array(
+		z.object({
+			name: nonEmptyString,
+			url: pokeApiUrlSchema,
+		}),
+	),
+})
+
+export const pokemonTypeResponseSchema = z.object({
+	pokemon: z.array(
+		z.object({
+			pokemon: z.object({
+				name: nonEmptyString,
+				url: pokeApiUrlSchema,
+			}),
+		}),
+	),
 })

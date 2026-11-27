@@ -9,6 +9,8 @@ const pokemonController = new PokemonController(pokemonService)
 pokemonRouter
 	.get("/", pokemonController.getPokemons.bind(pokemonController))
 	.get("/search", pokemonController.searchPokemons.bind(pokemonController))
+	.get("/types", pokemonController.getPokemonTypes.bind(pokemonController))
+	.get("/type/:type", pokemonController.getPokemonsByType.bind(pokemonController))
 	.get("/:id", pokemonController.getPokemonById.bind(pokemonController))
 
 export default pokemonRouter

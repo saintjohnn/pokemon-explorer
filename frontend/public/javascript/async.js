@@ -18,18 +18,54 @@ export function debounce(callback, delay) {
 	return debounced
 }
 
-export function throttle(callback, delay) {
-	let lastExecution = null
+export function throttle(callback, delay, { trailing = true } = {}) {
+	let lastExecution = 0
+	let timeoutId
+	let lastArgs
+	let lastThis
 
-	return (...args) => {
+	function invoke() {
+		lastExecution = Date.now()
+
+		const args = lastArgs
+		const context = lastThis
+
+		lastArgs = undefined
+		lastThis = undefined
+
+		callback.apply(context, args)
+	}
+
+	function throttled(...args) {
 		const now = Date.now()
+		const remaining = delay - (now - lastExecution)
 
-		if (lastExecution !== null && now - lastExecution < delay) {
+		lastArgs = args
+		lastThis = this
+
+		if (remaining <= 0) {
+			clearTimeout(timeoutId)
+			timeoutId = undefined
+
+			invoke()
 			return
 		}
 
-		lastExecution = now
-
-		return callback(...args)
+		if (trailing && timeoutId === undefined) {
+			timeoutId = setTimeout(() => {
+				timeoutId = undefined
+				invoke()
+			}, remaining)
+		}
 	}
+
+	throttled.cancel = () => {
+		clearTimeout(timeoutId)
+
+		timeoutId = undefined
+		lastArgs = undefined
+		lastThis = undefined
+	}
+
+	return throttled
 }

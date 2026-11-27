@@ -173,7 +173,7 @@ describe("GET /pokemons/:id ", () => {
 		// Assert
 		expect(response.statusCode).toBe(502)
 		expect(response.body).toStrictEqual({
-			message: expect.stringContaining("species.url"),
+			message: "External service returned an invalid response",
 		})
 		expect(pokeApi).toHaveBeenCalledExactlyOnceWith("pokemon/1")
 	})
@@ -208,7 +208,7 @@ describe("GET /pokemons/:id ", () => {
 		// Assert
 		expect(response.statusCode).toBe(502)
 		expect(response.body).toStrictEqual({
-			message: expect.stringContaining("flavor_text_entries"),
+			message: "External service returned an invalid response",
 		})
 	})
 
@@ -222,7 +222,7 @@ describe("GET /pokemons/:id ", () => {
 		// Assert
 		expect(response.statusCode).toBe(502)
 		expect(response.body).toStrictEqual({
-			message: expect.stringContaining("species"),
+			message: "External service returned an invalid response",
 		})
 		expect(pokeApi).toHaveBeenCalledExactlyOnceWith("pokemon/1")
 	})

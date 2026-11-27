@@ -1,9 +1,9 @@
 import request from "supertest"
 import app from "../../../backend/app.js"
+import { env } from "../../../backend/config/env.js"
 import pokemonCache from "../../../backend/src/cache/pokemon.cache.js"
 import pokeApi from "../../../backend/src/clients/pokeapi.client.js"
 import PokeApiError from "../../../backend/src/errors/poke-api.error.js"
-import { env } from "../../../backend/config/env.js"
 import makePokemon from "../../factories/pokemon.factory.js"
 import makePokemonCard from "../../factories/pokemon-card.factory.js"
 
@@ -132,7 +132,7 @@ describe("GET /pokemons", () => {
 
 		// Assert
 		expect(response.statusCode).toBe(502)
-		expect(response.body.message).toContain("count")
+		expect(response.body.message).toBe("External service returned an invalid response")
 	})
 
 	it("should use a separate cache entry for different pages", async () => {
@@ -199,7 +199,7 @@ describe("GET /pokemons", () => {
 		// Assert
 		expect(response.statusCode).toBe(502)
 		expect(response.body).toStrictEqual({
-			message: expect.stringContaining("count"),
+			message: "External service returned an invalid response",
 		})
 	})
 
@@ -216,7 +216,7 @@ describe("GET /pokemons", () => {
 		// Assert
 		expect(response.statusCode).toBe(502)
 		expect(response.body).toStrictEqual({
-			message: expect.stringContaining("results.0.url"),
+			message: "External service returned an invalid response",
 		})
 		expect(pokeApi).toHaveBeenCalledExactlyOnceWith(defaultListEndpoint)
 	})
@@ -350,5 +350,38 @@ describe("GET /pokemons", () => {
 		expect(results.every((result) => result.count === 1)).toBe(true)
 		expect(results.every((result) => result.results.length === 1)).toBe(true)
 		expect(pokeApi).toHaveBeenCalledTimes(2)
+	})
+	it.each([
+		["limit", "151"],
+		["limit", "0"],
+		["offset", "-1"],
+		["offset", "1000001"],
+	])("should reject %s=%s with HTTP 400", async (field, value) => {
+		const response = await request(app)
+			.get("/pokemons")
+			.query({ [field]: value })
+
+		expect(response.statusCode).toBe(400)
+		expect(response.body).toStrictEqual({
+			message: "Invalid pagination parameters",
+		})
+		expect(pokeApi).not.toHaveBeenCalled()
+	})
+
+	it("should accept limit=150", async () => {
+		pokeApi.mockResolvedValueOnce({ count: 150, results: [] })
+
+		const response = await request(app).get("/pokemons?limit=150&offset=0")
+
+		expect(response.statusCode).toBe(200)
+		expect(response.body).toStrictEqual({ count: 150, results: [] })
+		expect(pokeApi).toHaveBeenCalledExactlyOnceWith("pokemon?limit=150&offset=0")
+	})
+
+	it("should reject repeated pagination parameters", async () => {
+		const response = await request(app).get("/pokemons?limit=50&limit=150")
+
+		expect(response.statusCode).toBe(400)
+		expect(pokeApi).not.toHaveBeenCalled()
 	})
 })

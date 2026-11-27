@@ -96,7 +96,7 @@ describe("Pokemon API end-to-end behavior", () => {
 		// Assert
 		expect(response.statusCode).toBe(502)
 		expect(response.body).toStrictEqual({
-			message: "PokeAPI responded with status 503",
+			message: "External service responded with status 503",
 		})
 		expect(fetchMock).toHaveBeenCalledOnce()
 	})
@@ -115,7 +115,18 @@ describe("Pokemon API end-to-end behavior", () => {
 
 		// Assert
 		expect(response.statusCode).toBe(502)
-		expect(response.body.message).toContain("results.0.url")
+		expect(response.body.message).toBe("External service returned an invalid response")
+		expect(fetchMock).toHaveBeenCalledOnce()
+	})
+	it("should return HTTP 504 when PokéAPI times out", async () => {
+		fetchMock.mockRejectedValueOnce(new DOMException("The request timed out", "TimeoutError"))
+
+		const response = await request(app).get("/pokemons")
+
+		expect(response.statusCode).toBe(504)
+		expect(response.body).toStrictEqual({
+			message: "External service timed out",
+		})
 		expect(fetchMock).toHaveBeenCalledOnce()
 	})
 })

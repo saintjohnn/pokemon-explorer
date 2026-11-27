@@ -27,6 +27,7 @@ app.engine(
 		defaultLayout: "main",
 		helpers: {
 			eq: (left, right) => left === right,
+			json: (value) => JSON.stringify(value ?? {}),
 		},
 	}),
 )
@@ -35,7 +36,14 @@ app.set("view engine", "handlebars")
 
 app.set("views", path.join(rootDir, "views"))
 
-app.use(express.static(path.join(rootDir, "public")))
+app.use(
+	express.static(path.join(rootDir, "public"), {
+		maxAge: "1d",
+		etag: true,
+		lastModified: true,
+		immutable: false,
+	}),
+)
 
 app.get("/health", (_, res) => res.status(200).json({ status: "ok" }))
 
@@ -47,10 +55,27 @@ app.use((_, res) => {
 	})
 })
 
-app.use((err, _, res, _next) => {
+app.use((err, req, res, _next) => {
 	console.error(err)
 
-	return res.status(500).send("Internal Server Error")
+	const statusCode = err.statusCode ?? (err.name === "TimeoutError" ? 504 : 500)
+
+	if (req.path.startsWith("/api/")) {
+		if (statusCode < 500 && err.body && typeof err.body === "object") {
+			return res.status(statusCode).json(err.body)
+		}
+
+		return res.status(statusCode).json({
+			message:
+				statusCode === 504
+					? "Backend request timed out"
+					: statusCode >= 500
+						? "Unable to process request"
+						: err.message,
+		})
+	}
+
+	return res.status(statusCode).send("Internal Server Error")
 })
 
 export default app

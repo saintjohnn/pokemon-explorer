@@ -2,9 +2,11 @@ import { env } from "../../config/env.js"
 import { deletePokemonCache, getPokemonCache, setPokemonCache } from "../cache/pokemon.cache.js"
 import pokemonListCache from "../cache/pokemon-list.cache.js"
 import pokeApi from "../clients/pokeapi.client.js"
+import BadRequestError from "../errors/bad-request.error.js"
 import NotFoundError from "../errors/not-found.error.js"
 import ValidationError from "../errors/validation.error.js"
 import { mapPokemonCard, mapPokemonDetails } from "../mappers/pokemon/pokemon.mapper.js"
+import { MAX_POKEMON_LIMIT, MAX_POKEMON_OFFSET } from "../schemas/pagination.schema.js"
 import {
 	pokeApiPokemonCardResponseSchema,
 	pokemonCardSchema,
@@ -13,6 +15,8 @@ import {
 	pokemonResultSchema,
 	pokemonSearchResultSchema,
 	pokemonSpeciesResponseSchema,
+	pokemonTypeListSchema,
+	pokemonTypeResponseSchema,
 } from "../schemas/pokemon.schema.js"
 import { singleFlight } from "../utils/single-flight.js"
 
@@ -20,7 +24,9 @@ const pokemonFetchBatchSize = 20
 const pokemonListCacheKey = env.pokemonListCacheKey
 
 export default class PokemonService {
-	async getPokemons({ limit = 50, offset = 0 } = {}) {
+	async getPokemons(pagination = {}) {
+		const { limit, offset } = this.#normalizePagination(pagination)
+
 		const cacheKey = `${pokemonListCacheKey}:limit=${limit}:offset=${offset}`
 
 		const cachedEntry = getPokemonCache(cacheKey)
@@ -40,43 +46,104 @@ export default class PokemonService {
 		return singleFlight(cacheKey, () => this.#fetchAndCachePokemons(cacheKey, limit, offset))
 	}
 
-	async searchPokemons(query, { limit = 50, offset = 0 } = {}) {
+	async searchPokemons(query, pagination = {}) {
 		const normalizedQuery = query.trim().toLowerCase()
+
+		const { limit, offset } = this.#normalizePagination(pagination)
 
 		if (!normalizedQuery) {
 			return { count: 0, results: [] }
 		}
 
+		if (normalizedQuery.length > 100) {
+			throw new BadRequestError("Invalid search query")
+		}
+
 		const searchCacheKey = `pokemon-search:q=${normalizedQuery}:limit=${limit}:offset=${offset}`
 		const cachedSearch = getPokemonCache(searchCacheKey)
 
-		if (cachedSearch !== undefined) {
+		const cachedState = this.#getCacheState(cachedSearch, searchCacheKey)
+
+		if (cachedState === "fresh") {
 			return cachedSearch.value
 		}
 
-		const pokemonList = await this.#getPokemonList()
+		if (cachedState === "stale") {
+			this.#refreshSearchInBackground(searchCacheKey, normalizedQuery, limit, offset)
 
-		const matches = pokemonList.filter(({ name }) => name.includes(normalizedQuery))
+			return cachedSearch.value
+		}
 
-		const matchingPokemons = matches.slice(offset, offset + limit)
+		return singleFlight(searchCacheKey, () =>
+			this.#fetchAndCacheSearch(searchCacheKey, normalizedQuery, limit, offset),
+		)
+	}
+
+	async getPokemonTypes() {
+		const cacheKey = "pokemon-types"
+		const cachedTypes = pokemonListCache.get(cacheKey)
+
+		if (cachedTypes !== undefined) {
+			return {
+				count: cachedTypes.length,
+				results: cachedTypes.map((name) => ({ name })),
+			}
+		}
+
+		const response = await pokeApi("type?limit=100&offset=0")
+		const { results } = this.#validate(pokemonTypeListSchema, response)
+		const types = results.map(({ name }) => name)
+
+		pokemonListCache.set(cacheKey, types)
+
+		return {
+			count: types.length,
+			results: types.map((name) => ({ name })),
+		}
+	}
+
+	async getPokemonsByType(type, pagination = {}, query = "") {
+		const normalizedType = type.trim().toLowerCase()
+		const normalizedQuery = query.trim().toLowerCase()
+		const availableTypes = await this.getPokemonTypes()
+
+		if (!availableTypes.results.some(({ name }) => name === normalizedType)) {
+			throw new BadRequestError("Invalid Pokémon type")
+		}
+
+		const { limit, offset } = this.#normalizePagination(pagination)
+		const typeCacheKey = `pokemon-type:${normalizedType}`
+		let typedPokemons = pokemonListCache.get(typeCacheKey)
+
+		if (typedPokemons === undefined) {
+			const response = await pokeApi(`type/${normalizedType}`)
+			const { pokemon } = this.#validate(pokemonTypeResponseSchema, response)
+			const uniquePokemons = new Map()
+
+			for (const { pokemon: entry } of pokemon) {
+				uniquePokemons.set(entry.name, entry)
+			}
+
+			typedPokemons = [...uniquePokemons.values()]
+			pokemonListCache.set(typeCacheKey, typedPokemons)
+		}
+
+		const matchingPokemons = normalizedQuery
+			? typedPokemons.filter(({ name }) => name.includes(normalizedQuery))
+			: typedPokemons
+		const matchingPage = matchingPokemons.slice(offset, offset + limit)
 		const cards = []
 
-		for (let index = 0; index < matchingPokemons.length; index += pokemonFetchBatchSize) {
-			const batch = matchingPokemons.slice(index, index + pokemonFetchBatchSize)
-
+		for (let index = 0; index < matchingPage.length; index += pokemonFetchBatchSize) {
+			const batch = matchingPage.slice(index, index + pokemonFetchBatchSize)
 			const batchCards = await Promise.all(batch.map(({ url }) => this.#getPokemonCard(url)))
-
 			cards.push(...batchCards)
 		}
 
-		const data = {
-			count: matches.length,
+		return {
+			count: matchingPokemons.length,
 			results: cards,
 		}
-
-		setPokemonCache(searchCacheKey, data)
-
-		return data
 	}
 
 	async getPokemonById(id) {
@@ -185,11 +252,11 @@ export default class PokemonService {
 		const parsed = schema.safeParse(data)
 
 		if (!parsed.success) {
-			const issue = parsed.error.issues[0]
+			console.error("External API response validation failed:", {
+				issues: parsed.error.issues,
+			})
 
-			const path = issue.path.length > 0 ? issue.path.join(".") : "root"
-
-			throw new ValidationError(`${issue.message}. Path: ${path}`, {
+			throw new ValidationError("External service returned an invalid response", {
 				cause: parsed.error,
 			})
 		}
@@ -199,7 +266,6 @@ export default class PokemonService {
 
 	async #getPokemonDescription(speciesUrl) {
 		const species = await pokeApi(speciesUrl)
-
 		const validatedSpecies = this.#validate(pokemonSpeciesResponseSchema, species)
 
 		const description = validatedSpecies.flavor_text_entries.find(
@@ -211,5 +277,52 @@ export default class PokemonService {
 		}
 
 		return description.flavor_text.replace(/\s+/g, " ").trim()
+	}
+
+	#normalizePagination({ limit = 50, offset = 0 } = {}) {
+		return {
+			limit: Math.min(Math.max(Math.trunc(limit), 1), MAX_POKEMON_LIMIT),
+			offset: Math.min(Math.max(Math.trunc(offset), 0), MAX_POKEMON_OFFSET),
+		}
+	}
+
+	#refreshSearchInBackground(cacheKey, query, limit, offset) {
+		singleFlight(cacheKey, () => this.#fetchAndCacheSearch(cacheKey, query, limit, offset)).catch(
+			(error) => {
+				console.error("background search cache refresh failed", error)
+			},
+		)
+	}
+
+	async #fetchAndCacheSearch(cacheKey, query, limit, offset) {
+		const cachedEntry = getPokemonCache(cacheKey)
+
+		if (this.#getCacheState(cachedEntry, cacheKey) === "fresh") {
+			return cachedEntry.value
+		}
+
+		const pokemonList = await this.#getPokemonList()
+
+		const matches = pokemonList.filter(({ name }) => name.includes(query))
+
+		const matchingPokemons = matches.slice(offset, offset + limit)
+		const cards = []
+
+		for (let index = 0; index < matchingPokemons.length; index += pokemonFetchBatchSize) {
+			const batch = matchingPokemons.slice(index, index + pokemonFetchBatchSize)
+
+			const batchCards = await Promise.all(batch.map(({ url }) => this.#getPokemonCard(url)))
+
+			cards.push(...batchCards)
+		}
+
+		const data = {
+			count: matches.length,
+			results: cards,
+		}
+
+		setPokemonCache(cacheKey, data)
+
+		return data
 	}
 }

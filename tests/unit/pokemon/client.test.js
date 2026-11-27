@@ -29,11 +29,9 @@ describe("pokeApi", () => {
 	it("should request a relative PokeAPI path", async () => {
 		// Arrange
 		const data = makePokemon()
-		const json = vi.fn().mockResolvedValue(data)
-		const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
-			ok: true,
-			json,
-		})
+		const response = jsonResponse(data)
+		const json = vi.spyOn(response, "json")
+		const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(response)
 
 		// Act
 		const result = await pokeApi("pokemon/1")
@@ -55,10 +53,7 @@ describe("pokeApi", () => {
 		// Arrange
 		const signal = new AbortController().signal
 		const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockReturnValue(signal)
-		const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
-			ok: true,
-			json: vi.fn().mockResolvedValue({ ok: true }),
-		})
+		const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({ ok: true }))
 		const absoluteUrl = "https://pokeapi.co/api/v2/pokemon/1"
 
 		// Act
@@ -78,10 +73,7 @@ describe("pokeApi", () => {
 	it("should request an allowed absolute PokeAPI URL", async () => {
 		// Arrange
 		const pokemon = makePokemon()
-		const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
-			ok: true,
-			json: vi.fn().mockResolvedValue(pokemon),
-		})
+		const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(pokemon))
 		const absoluteUrl = "https://pokeapi.co/api/v2/pokemon/1/"
 
 		// Act
@@ -141,21 +133,48 @@ describe("pokeApi", () => {
 
 		// Assert
 		await expect(promise).rejects.toBeInstanceOf(PokeApiError)
-		await expect(promise).rejects.toThrow("PokeAPI responded with status 503")
+		await expect(promise).rejects.toThrow("External service responded with status 503")
 	})
 
-	it.each([
-		["a network error", new TypeError("fetch failed")],
-		["a timeout error", new DOMException("The request timed out", "TimeoutError")],
-	])("should propagate %s from fetch unchanged", async (_, error) => {
-		// Arrange
-		vi.spyOn(globalThis, "fetch").mockRejectedValue(error)
+	it("should map upstream timeouts to GatewayTimeoutError (HTTP 504)", async () => {
+		const timeout = new DOMException("The request timed out", "TimeoutError")
+		vi.spyOn(globalThis, "fetch").mockRejectedValue(timeout)
 
-		// Act
-		const promise = pokeApi("pokemon/1")
+		await expect(pokeApi("pokemon/1")).rejects.toMatchObject({
+			statusCode: 504,
+		})
+	})
 
-		// Assert
-		await expect(promise).rejects.toBe(error)
+	it("should map upstream network failures to PokeApiError (HTTP 502)", async () => {
+		const networkError = new TypeError("fetch failed")
+		vi.spyOn(globalThis, "fetch").mockRejectedValue(networkError)
+
+		await expect(pokeApi("pokemon/1")).rejects.toMatchObject({
+			name: "PokeApiError",
+			statusCode: 502,
+		})
+	})
+
+	it("should reject a non-JSON upstream response with HTTP 502", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(
+			new Response("upstream error", {
+				status: 200,
+				headers: { "Content-Type": "text/plain" },
+			}),
+		)
+
+		await expect(pokeApi("pokemon/1")).rejects.toMatchObject({ statusCode: 502 })
+	})
+
+	it("should reject malformed upstream JSON with HTTP 502", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(
+			new Response("{invalid", {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			}),
+		)
+
+		await expect(pokeApi("pokemon/1")).rejects.toMatchObject({ statusCode: 502 })
 	})
 
 	it("should share the same request for concurrent calls", async () => {

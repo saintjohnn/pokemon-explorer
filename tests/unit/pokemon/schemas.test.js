@@ -135,9 +135,9 @@ describe.each([
 describe("pokemonDetailsSchema specific fields", () => {
 	it.each([
 		["a blank description", { description: "   " }, ["description"]],
-		["a non-positive height", { height: 0 }, ["height"]],
+		["a negative height", { height: -1 }, ["height"]],
 		["a non-integer height", { height: 7.5 }, ["height"]],
-		["a non-positive weight", { weight: 0 }, ["weight"]],
+		["a negative weight", { weight: -1 }, ["weight"]],
 		["a non-integer weight", { weight: 69.5 }, ["weight"]],
 		["no abilities", { abilities: [] }, ["abilities"]],
 		["a blank ability name", { abilities: ["   "] }, ["abilities", 0]],
@@ -178,15 +178,15 @@ describe("paginationSchema", () => {
 		expect(result.data).toStrictEqual({ limit: 25, offset: 50 })
 	})
 
-	it("should allow a limit greater than 500", () => {
+	it("should reject a limit greater than the maximum of 150", () => {
 		//Arrange
 
 		//Act
 		const result = paginationSchema.safeParse({ limit: "501", offset: "0" })
 
 		//Assert
-		expect(result.success).toBe(true)
-		expect(result.data).toStrictEqual({ limit: 501, offset: 0 })
+		expect(result.success).toBe(false)
+		expect(result.error.issues[0].path).toStrictEqual(["limit"])
 	})
 
 	it.each([
@@ -291,6 +291,21 @@ describe.each([
 	["pokemonResponseSchema", pokemonResponseSchema],
 	["pokeApiPokemonCardResponseSchema", pokeApiPokemonCardResponseSchema],
 ])("%s shared PokeAPI fields", (_, schema) => {
+	it("should accept zero height, weight, and base stats from PokeAPI", () => {
+		const pokemon = makePokemon({
+			height: 0,
+			weight: 0,
+			stats: [
+				{ base_stat: 0, stat: { name: "hp" } },
+				...makePokemon().stats.slice(1),
+			],
+		})
+
+		const result = schema.safeParse(pokemon)
+
+		expect(result.success).toBe(true)
+	})
+
 	it("should accept a null sprite", () => {
 		// Arrange
 		const pokemon = makePokemon({
@@ -357,8 +372,8 @@ describe("pokemonResponseSchema specific fields", () => {
 			},
 			["species", "url"],
 		],
-		["a non-positive height", { height: 0 }, ["height"]],
-		["a non-positive weight", { weight: 0 }, ["weight"]],
+		["a negative height", { height: -1 }, ["height"]],
+		["a negative weight", { weight: -1 }, ["weight"]],
 		["no abilities", { abilities: [] }, ["abilities"]],
 		["a blank ability name", { abilities: blankAbility }, ["abilities", 0, "ability", "name"]],
 		["no stats", { stats: [] }, ["stats"]],
@@ -483,6 +498,9 @@ describe("pokeApiPokemonCardResponseSchema specific behavior", () => {
 			name: pokemon.name,
 			types: pokemon.types,
 			sprites: pokemon.sprites,
+			height: pokemon.height,
+			weight: pokemon.weight,
+			stats: pokemon.stats,
 		})
 	})
 })

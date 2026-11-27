@@ -24,5 +24,11 @@ export function mapPokemonCard(pokemon) {
 		id: pokemon.id,
 		types: mapPokemonTypes(pokemon.types),
 		image: pokemon.sprites.front_default,
+		height: pokemon.height,
+		weight: pokemon.weight,
+		stats: pokemon.stats.reduce((acc, { stat, base_stat }) => {
+			acc[stat.name] = base_stat
+			return acc
+		}, {}),
 	}
 }

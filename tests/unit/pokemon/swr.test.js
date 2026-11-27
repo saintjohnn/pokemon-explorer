@@ -1,7 +1,8 @@
+import { env } from "../../../backend/config/env.js"
 import { clearPokemonCache, setPokemonCache } from "../../../backend/src/cache/pokemon.cache.js"
+import pokemonListCache from "../../../backend/src/cache/pokemon-list.cache.js"
 import pokeApi from "../../../backend/src/clients/pokeapi.client.js"
 import PokemonService from "../../../backend/src/services/pokemon.service.js"
-import { env } from "../../../backend/config/env.js"
 import makePokemon from "../../factories/pokemon.factory.js"
 import makePokemonCard from "../../factories/pokemon-card.factory.js"
 
@@ -24,6 +25,7 @@ const page2CacheKey = `${pokemonListCacheKey}:limit=50:offset=50`
 beforeEach(() => {
 	vi.clearAllMocks()
 	clearPokemonCache()
+	pokemonListCache.flushAll()
 })
 
 afterEach(() => {
@@ -119,5 +121,62 @@ describe("SWR cache behavior", () => {
 		expect(pokeApi).toHaveBeenNthCalledWith(1, "pokemon?limit=50&offset=50")
 		expect(await service.getPokemons({ limit: 50, offset: 50 })).toStrictEqual(page)
 		expect(pokeApi).toHaveBeenCalledTimes(2)
+	})
+	it("should return fresh cached search results without calling PokeAPI", async () => {
+		const key = "pokemon-search:q=pika:limit=50:offset=0"
+		const cachedSearch = { count: 1, results: [makePokemonCard({ id: 25, name: "pikachu" })] }
+		setPokemonCache(key, cachedSearch, Date.now())
+
+		await expect(service.searchPokemons("pika")).resolves.toStrictEqual(cachedSearch)
+		expect(pokeApi).not.toHaveBeenCalled()
+	})
+
+	it("should serve stale search results and refresh them in the background", async () => {
+		const key = "pokemon-search:q=pika:limit=50:offset=0"
+		const staleSearch = { count: 1, results: [makePokemonCard({ id: 25, name: "pikachu" })] }
+		setPokemonCache(key, staleSearch, Date.now() - env.cacheFreshTtlMs - 1)
+		pokemonListCache.set("pokemon-list", [
+			{ name: "pikachu", url: "https://pokeapi.co/api/v2/pokemon/25/" },
+		])
+		pokeApi.mockResolvedValueOnce(pokemon)
+
+		await expect(service.searchPokemons("pika")).resolves.toStrictEqual(staleSearch)
+		await vi.waitFor(() => expect(pokeApi).toHaveBeenCalledOnce())
+	})
+
+	it("should coalesce concurrent cache misses for the same search using singleFlight", async () => {
+		pokemonListCache.set("pokemon-list", [
+			{ name: "pikachu", url: "https://pokeapi.co/api/v2/pokemon/25/" },
+		])
+		pokeApi.mockResolvedValueOnce(pokemon)
+
+		const [first, second, third] = await Promise.all([
+			service.searchPokemons("pika"),
+			service.searchPokemons("pika"),
+			service.searchPokemons("pika"),
+		])
+
+		expect(first).toStrictEqual(second)
+		expect(second).toStrictEqual(third)
+		expect(pokeApi).toHaveBeenCalledExactlyOnceWith("https://pokeapi.co/api/v2/pokemon/25/")
+	})
+
+	it("should refetch an expired search cache entry after Stale TTL", async () => {
+		const key = "pokemon-search:q=pika:limit=50:offset=0"
+		setPokemonCache(
+			key,
+			{ count: 1, results: [makePokemonCard({ id: 25, name: "pikachu" })] },
+			Date.now() - env.cacheStaleTtlMs - 1,
+		)
+		pokemonListCache.set("pokemon-list", [
+			{ name: "pikachu", url: "https://pokeapi.co/api/v2/pokemon/25/" },
+		])
+		pokeApi.mockResolvedValueOnce(pokemon)
+
+		const result = await service.searchPokemons("pika")
+
+		expect(result.count).toBe(1)
+		expect(result.results).toHaveLength(1)
+		expect(pokeApi).toHaveBeenCalledExactlyOnceWith("https://pokeapi.co/api/v2/pokemon/25/")
 	})
 })

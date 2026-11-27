@@ -10,38 +10,129 @@
         <h1 id="pokemon-list-title" class="pokemon-list__title">Pokémons</h1>
       </div>
 
-      <p class="pokemon-list__summary">
-        {{count}}
-        species found
+      <p class="pokemon-list__summary" data-pokemon-summary aria-live="polite" aria-atomic="true">
+        Showing {{pageCount}} on this page · {{count}} matching Pokémon total
       </p>
     </div>
 
     <form class="pokemon-search" role="search" data-pokemon-search-form>
-      <label class="pokemon-search__label" for="pokemon-search-input">Search Pokémon</label>
-      <div class="pokemon-search__control">
-        <svg
-          class="pokemon-search__icon"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <circle cx="10.8" cy="10.8" r="6.8" fill="none" stroke="currentColor" stroke-width="1.8" />
-          <path d="m16 16 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-        </svg> 
-        <input
-          class="pokemon-search__input"
-          id="pokemon-search-input"
-          name="q"
-          type="search"
-          placeholder="Search by Pokémon name..."
-          autocomplete="off"
-          spellcheck="false"
-          aria-describedby="pokemon-search-help"
-          data-pokemon-search
-        />
+      <div class="pokemon-search__filters">
+        <div class="pokemon-search__field">
+          <label class="pokemon-search__label" for="pokemon-search-input">Search Pokémon</label>
+          <div class="pokemon-search__control">
+            <svg
+              class="pokemon-search__icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle cx="10.8" cy="10.8" r="6.8" fill="none" stroke="currentColor" stroke-width="1.8" />
+              <path d="m16 16 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+            <input
+              class="pokemon-search__input"
+              id="pokemon-search-input"
+              name="q"
+              type="search"
+              maxlength="100"
+              placeholder="Search by Pokémon name..."
+              autocomplete="off"
+              spellcheck="false"
+              aria-describedby="pokemon-search-help"
+              data-pokemon-search
+            />
+          </div>
+        </div>
+
+        <div class="pokemon-search__field pokemon-type-filter-field">
+          <span class="pokemon-search__label" id="pokemon-type-filter-label">Filter by type</span>
+          <div class="pokemon-type-filter" data-type-filter>
+            <button
+              class="pokemon-type-filter__trigger"
+              type="button"
+              data-type-filter-trigger
+              aria-haspopup="listbox"
+              aria-controls="pokemon-type-options"
+              aria-expanded="false"
+              aria-labelledby="pokemon-type-filter-label pokemon-type-filter-value"
+            >
+              <span class="pokemon-type-filter__selected-icon" data-type-selected-icon aria-hidden="true"></span>
+              <span class="pokemon-type-filter__value" id="pokemon-type-filter-value" data-type-selected-label>All types</span>
+              <svg class="pokemon-type-filter__chevron" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+            <div class="pokemon-type-filter__options" id="pokemon-type-options" data-type-options role="listbox" aria-labelledby="pokemon-type-filter-label" hidden>
+              <button class="pokemon-type-filter__option is-selected" type="button" role="option" aria-selected="true" data-type-option="all">
+                <span class="pokemon-type-filter__option-icon" data-option-icon="all" aria-hidden="true"></span>
+                <span>All types</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pokemon-search__field pokemon-sort-field">
+          <span class="pokemon-search__label" id="pokemon-sort-label">Sort by</span>
+          <div class="pokemon-sort" data-sort-filter>
+            <button class="pokemon-type-filter__trigger pokemon-sort__trigger" type="button" data-sort-trigger aria-haspopup="listbox" aria-controls="pokemon-sort-options" aria-expanded="false" aria-labelledby="pokemon-sort-label pokemon-sort-value">
+              <span class="pokemon-type-filter__selected-icon" data-sort-selected-icon aria-hidden="true"></span>
+              <span class="pokemon-type-filter__value" id="pokemon-sort-value" data-sort-selected-label>Pokédex number (ascending)</span>
+              <svg class="pokemon-type-filter__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </button>
+            <div class="pokemon-type-filter__options pokemon-sort__options" id="pokemon-sort-options" data-sort-options role="listbox" aria-labelledby="pokemon-sort-label" hidden></div>
+            <select class="pokemon-sort__native" id="pokemon-sort-select" name="sort" data-pokemon-sort aria-label="Sort Pokémon" tabindex="-1" aria-hidden="true">
+              <option value="id-asc">Pokédex number (ascending)</option>
+              <option value="id-desc">Pokédex number (descending)</option>
+              <option value="name-asc">Name (A–Z)</option>
+              <option value="name-desc">Name (Z–A)</option>
+              <option value="height-desc">Height (tallest first)</option>
+              <option value="height-asc">Height (shortest first)</option>
+              <option value="weight-asc">Weight (lightest first)</option>
+              <option value="weight-desc">Weight (heaviest first)</option>
+              <option value="hp-desc">HP (highest first)</option>
+              <option value="hp-asc">HP (lowest first)</option>
+              <option value="attack-desc">Attack (highest first)</option>
+              <option value="attack-asc">Attack (lowest first)</option>
+              <option value="defense-desc">Defense (highest first)</option>
+              <option value="defense-asc">Defense (lowest first)</option>
+              <option value="special-attack-desc">Special Attack (highest first)</option>
+              <option value="special-attack-asc">Special Attack (lowest first)</option>
+              <option value="special-defense-desc">Special Defense (highest first)</option>
+              <option value="special-defense-asc">Special Defense (lowest first)</option>
+              <option value="speed-desc">Speed (highest first)</option>
+              <option value="speed-asc">Speed (lowest first)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="pokemon-search__field pokemon-favorites-field">
+          <div class="pokemon-favorites__heading">
+            <button class="pokemon-search__label pokemon-favorites__collection-toggle" id="pokemon-favorites-label" type="button" data-favorites-settings aria-expanded="false" aria-controls="pokemon-favorites-backup">
+              <span>Collection</span>
+              <svg class="pokemon-favorites__collection-hint" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4" /></svg>
+            </button>
+          </div>
+          <div class="pokemon-favorites__actions">
+            <button class="pokemon-favorites__trigger" type="button" data-favorites-toggle aria-pressed="false" aria-label="Show favorite Pokémon">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 2.75 5.57 6.15.9-4.45 4.34 1.05 6.13L12 17.05l-5.5 2.89 1.05-6.13L3.1 9.47l6.15-.9L12 3Z" /></svg>
+              <span>Favorites</span>
+            </button>
+            <div class="pokemon-favorites__backup" id="pokemon-favorites-backup" data-favorites-backup aria-hidden="true">
+              <button class="pokemon-favorites__backup-button" type="button" data-favorites-export>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Export</span>
+              </button>
+              <button class="pokemon-favorites__backup-button" type="button" data-favorites-import-trigger>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4 4 4M5 17v3h14v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Import</span>
+              </button>
+              <input type="file" accept=".json,application/json" data-favorites-import-input hidden>
+            </div>
+          </div>
+        </div>
       </div>
       <p class="pokemon-search__help" id="pokemon-search-help">
-        Results update as you type.
+        Search by name or choose a type to filter the Pokédex.
       </p>
     </form>
 
@@ -52,8 +143,10 @@
       aria-busy="false"
     >
       {{#each pokemons}}
-        <article class="pokemon-card">
-
+        <article class="pokemon-card" data-pokemon-card data-pokemon-id="{{id}}" data-pokemon-name="{{name}}" data-pokemon-image="{{image}}" data-pokemon-height="{{height}}" data-pokemon-weight="{{weight}}" data-pokemon-stats='{{json stats}}'>
+          <button class="pokemon-card__favorite" type="button" data-favorite-toggle aria-label="Add {{name}} to favorites" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 2.75 5.57 6.15.9-4.45 4.34 1.05 6.13L12 17.05l-5.5 2.89 1.05-6.13L3.1 9.47l6.15-.9L12 3Z" /></svg>
+          </button>
           <a class="pokemon-card__link" href="/pokemons/{{id}}">
 
             <div class="pokemon-card__image-container">

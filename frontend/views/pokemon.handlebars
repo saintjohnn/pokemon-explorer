@@ -1,7 +1,7 @@
 <main class="pokemon-details">
   <div class="container">
 
-    <article class="pokemon-details__content">
+    <article class="pokemon-details__content" data-pokemon-detail-card data-pokemon-id="{{pokemon.id}}" data-pokemon-name="{{pokemon.name}}" data-pokemon-image="{{pokemon.image}}" data-pokemon-height="{{pokemon.height}}" data-pokemon-weight="{{pokemon.weight}}" data-pokemon-stats='{{json pokemon.stats}}'>
 
       {{#with pokemon}}
 
@@ -12,11 +12,20 @@
               src="{{image}}"
               alt="{{name}} image"
             />
+          {{else}}
+            <div class="pokemon-details__image-placeholder" aria-hidden="true"></div>
           {{/if}}
 
+          <button class="pokemon-details__reveal" type="button" data-pokemon-reveal aria-label="Spin the Poké Ball">
+            <span class="pokemon-details__reveal-ball" aria-hidden="true"></span>
+          </button>
         </div>
 
         <div class="pokemon-details__info">
+          <button class="pokemon-details__favorite" type="button" data-detail-favorite-toggle aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 2.75 5.57 6.15.9-4.45 4.34 1.05 6.13L12 17.05l-5.5 2.89 1.05-6.13L3.1 9.47l6.15-.9L12 3Z" /></svg>
+            <span data-detail-favorite-label>Add to favorites</span>
+          </button>
           <span class="pokemon-details__id">
             #{{id}}
           </span>
@@ -29,16 +38,16 @@
             {{description}}
           </p>
 
-          <div class="pokemon-details__measurements">
-            <p class="pokemon-details__measurement">
-              Height:
-              <strong>{{height}}</strong>
-            </p>
+          <div class="pokemon-details__measurements" aria-label="Physical measurements">
+            <div class="pokemon-details__measurement">
+              <span class="pokemon-details__measurement-label">Height</span>
+              <strong class="pokemon-details__measurement-value">{{height}}</strong>
+            </div>
 
-            <p class="pokemon-details__measurement">
-              Weight:
-              <strong>{{weight}}</strong>
-            </p>
+            <div class="pokemon-details__measurement">
+              <span class="pokemon-details__measurement-label">Weight</span>
+              <strong class="pokemon-details__measurement-value">{{weight}}</strong>
+            </div>
           </div>
 
           <section

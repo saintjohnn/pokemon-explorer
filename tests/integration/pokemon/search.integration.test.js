@@ -224,7 +224,7 @@ describe("GET /pokemons/search", () => {
 
 		//Assert
 		expect(response.statusCode).toBe(502)
-		expect(response.body.message).toContain("count")
+		expect(response.body.message).toBe("External service returned an invalid response")
 	})
 
 	it("should return 502 when the list request returns a PokeApiError", async () => {

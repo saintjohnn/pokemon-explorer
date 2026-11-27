@@ -1,8 +1,8 @@
 import request from "supertest"
 import app from "../../../backend/app.js"
+import { env } from "../../../backend/config/env.js"
 import { clearPokemonCache, setPokemonCache } from "../../../backend/src/cache/pokemon.cache.js"
 import pokeApi from "../../../backend/src/clients/pokeapi.client.js"
-import { env } from "../../../backend/config/env.js"
 import makePokemon from "../../factories/pokemon.factory.js"
 import makePokemonCard from "../../factories/pokemon-card.factory.js"
 
