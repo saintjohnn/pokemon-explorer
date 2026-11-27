@@ -130,6 +130,14 @@
 	background: color-mix(in srgb, #f5d77c 24%, var(--color-surface-muted));
 }
 
+.pokemon-card.is-favorite .pokemon-card__id {
+	color: #80601c;
+}
+
+:root[data-theme="dark"] .pokemon-card.is-favorite .pokemon-card__id {
+	color: #f5d77c;
+}
+
 .pokemon-card__favorite {
 	position: absolute;
 	z-index: 3;
@@ -166,6 +174,20 @@
 	opacity: 0;
 	transform: translate(-7px, 7px) scale(0.62);
 	pointer-events: none;
+}
+
+.pokemon-card__favorite svg {
+	width: 1.12rem;
+	height: 1.12rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.7;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	transition:
+		fill 180ms ease,
+		stroke 180ms ease,
+		transform 180ms ease;
 }
 
 .pokemon-card__favorite[aria-pressed="true"] {
@@ -213,6 +235,15 @@
 		border-color 180ms ease,
 		color 180ms ease,
 		transform 180ms ease;
+}
+
+.pokemon-details__favorite svg {
+	width: 1.05rem;
+	height: 1.05rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.7;
+	stroke-linejoin: round;
 }
 
 .pokemon-details__favorite[aria-pressed="true"] {
@@ -334,6 +365,32 @@
 	}
 }
 
+:root[data-theme="dark"] .pokemon-card.is-favorite::before {
+	background: linear-gradient(135deg, #59451b 0%, #4b3917 48%, #392d16 100%);
+}
+
+:root[data-theme="dark"] .pokemon-card.is-favorite .pokemon-card__name,
+:root[data-theme="dark"] .pokemon-card.is-favorite .pokemon-card__id {
+	color: #ffedbd;
+}
+
+:root[data-theme="dark"] .pokemon-card.is-favorite .pokemon-card__type {
+	border-color: rgba(255, 229, 167, 0.25);
+	background: rgba(35, 27, 12, 0.42);
+	color: #ffedbd;
+}
+
+:root[data-theme="dark"] .pokemon-details__content.is-favorite {
+	border-color: #9e792b;
+	background: linear-gradient(135deg, #493916 0%, #392d16 100%);
+}
+
+:root[data-theme="dark"] .pokemon-details__favorite[aria-pressed="true"] {
+	border-color: #9e792b;
+	background: #493916;
+	color: #ffedbd;
+}
+
 .pokemon-card::before,
 .pokemon-details__content::before {
 	content: "";
@@ -395,6 +452,7 @@
 	box-shadow: 0 8px 26px var(--favorite-gold-shadow);
 }
 
+.pokemon-details__content.is-favorite > *,
 .pokemon-card.is-favorite .pokemon-card__link {
 	position: relative;
 	z-index: 1;
@@ -421,10 +479,9 @@
 	border-color: var(--favorite-gold-border);
 }
 
-/* Active favorite icons */
 .pokemon-card__favorite[aria-pressed="true"] svg,
-.pokemon-details__favorite[aria-pressed="true"] svg,
-.pokemon-favorites__trigger.is-active svg {
+.pokemon-favorites__trigger.is-active svg,
+.pokemon-details__favorite[aria-pressed="true"] svg {
 	fill: var(--favorite-gold-bright);
 	stroke: var(--favorite-gold-text);
 }
@@ -444,6 +501,11 @@
 	background: var(--favorite-gold-soft);
 	color: var(--favorite-gold-text);
 	box-shadow: 0 4px 16px var(--favorite-gold-shadow);
+}
+
+.pokemon-favorites-field.is-favorites-active .pokemon-favorites__trigger svg {
+	fill: var(--favorite-gold-bright);
+	stroke: var(--favorite-gold-text);
 }
 
 .pokemon-list__grid,
@@ -543,10 +605,8 @@
 }
 
 .pokemon-details__favorite {
-	width: 12.5rem;
-	min-width: 12.5rem;
+	min-width: 11.5rem;
 	min-height: 2.5rem;
-	padding-inline: 0.55rem;
 	justify-content: center;
 	white-space: nowrap;
 }
@@ -574,6 +634,12 @@
 .pokemon-card.is-favorite,
 .pokemon-details__content.is-favorite {
 	background: var(--color-surface);
+}
+
+.pokemon-details__favorite {
+	width: 12.5rem;
+	min-width: 12.5rem;
+	padding-inline: 0.55rem;
 }
 
 /* One luminous metallic finish for favorite cards and the Details surface. */
@@ -637,6 +703,14 @@
 	background: var(--favorite-gold-surface);
 	color: var(--favorite-gold-text);
 	box-shadow: var(--favorite-gold-glow);
+}
+
+.pokemon-card__favorite[aria-pressed="true"] svg,
+.pokemon-details__favorite[aria-pressed="true"] svg,
+.pokemon-favorites-field.is-favorites-active .pokemon-favorites__trigger svg {
+	fill: var(--favorite-gold-bright);
+	stroke: var(--favorite-gold-text);
+	filter: drop-shadow(0 1px 2px rgba(111, 70, 0, 0.24));
 }
 
 .pokemon-card__favorite[aria-pressed="true"],
